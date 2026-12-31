@@ -564,6 +564,31 @@ function CameraController({ mode, selectedLocation, state, onScaleChange }: {
   return <OrbitControls ref={controls} enablePan={false} enableRotate={mode !== "satellite"} enableZoom={mode !== "satellite"} enableDamping dampingFactor={touchControls ? 0.1 : 0.06} rotateSpeed={touchControls ? 0.22 : 0.55} minDistance={2.4} maxDistance={10} zoomSpeed={touchControls ? 0.22 : 0.3} autoRotate={false} onStart={takeManualControl} />;
 }
 
+// Work in linear RGB before lighting so the solar terminator stays intact.
+const shadeSurface: THREE.MeshStandardMaterial["onBeforeCompile"] = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", `
+    #include <map_fragment>
+    #ifdef USE_MAP
+      // Blue Marble deep water is nearly black. Lift only dark blue pixels.
+      vec3 c = diffuseColor.rgb;
+      float ocean = smoothstep(0.001, 0.006, c.b - max(c.r, c.g))
+                  * (1.0 - smoothstep(0.025, 0.14, c.b));
+      diffuseColor.rgb += ocean * vec3(0.002, 0.033, 0.115);
+    #endif
+  `);
+};
+
+const shadeClouds: THREE.MeshStandardMaterial["onBeforeCompile"] = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", `
+    #include <map_fragment>
+    #ifdef USE_MAP
+      // Suppress the composite's pervasive haze while keeping dense cloud detail.
+      float coverage = sampledDiffuseColor.a;
+      diffuseColor.a = opacity * pow(coverage, 4.0);
+    #endif
+  `);
+};
+
 function ClickableEarth({ onLocationSelect, texture }: { onLocationSelect: EarthSceneProps["onLocationSelect"]; texture: THREE.Texture | null }) {
   useEffect(() => () => { document.body.style.cursor = ""; }, []);
 
@@ -581,7 +606,8 @@ function ClickableEarth({ onLocationSelect, texture }: { onLocationSelect: Earth
       onPointerOut={() => { document.body.style.cursor = ""; }}
     >
       <sphereGeometry args={[2, 128, 96]} />
-      <meshStandardMaterial map={texture ?? undefined} color={texture ? "#ffffff" : "#082837"} roughness={0.9} metalness={0} />
+      {/* Three.js compiles USE_MAP only when the material has a texture. */}
+      <meshStandardMaterial key={texture ? "textured" : "base"} onBeforeCompile={shadeSurface} map={texture} color={texture ? "#ffffff" : "#082837"} roughness={0.9} metalness={0} />
     </mesh>
   );
 }
@@ -616,7 +642,7 @@ function Scene({ state, simulationTime, orbitPath, observer, selectedLocation, m
       {cloudTexture && (
         <mesh raycast={() => undefined}>
           <sphereGeometry args={[2.012, 128, 96]} />
-          <meshStandardMaterial map={cloudTexture} transparent opacity={0.91} depthWrite={false} roughness={1} metalness={0} />
+          <meshStandardMaterial onBeforeCompile={shadeClouds} map={cloudTexture} transparent opacity={0.48} depthWrite={false} roughness={1} metalness={0} />
         </mesh>
       )}
       <mesh scale={1.035} raycast={() => undefined}>

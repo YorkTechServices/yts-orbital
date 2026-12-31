@@ -26,7 +26,14 @@ export function useSeasonalEarthTexture(month: number): ImageryState {
       texture = configureTexture(result);
       setState({ texture, label: "NASA SEASONAL SURFACE · 2004 COMPOSITE", month });
     }, undefined, () => {
-      if (!cancelled) setState({ texture: null, label: "NASA SURFACE UNAVAILABLE · BASE GLOBE", month });
+      if (cancelled) return;
+      loader.load("/earth-december.jpg", (fallback) => {
+        if (cancelled) { fallback.dispose(); return; }
+        texture = configureTexture(fallback);
+        setState({ texture, label: "NASA DEC 2004 · BACKUP SURFACE", month });
+      }, undefined, () => {
+        if (!cancelled) setState({ texture: null, label: "NASA SURFACE UNAVAILABLE · BASE GLOBE", month });
+      });
     });
     return () => { cancelled = true; texture?.dispose(); };
   }, [month]);

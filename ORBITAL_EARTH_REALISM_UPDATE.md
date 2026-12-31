@@ -28,7 +28,9 @@ npm run build
 npm start
 ```
 
-Deployment requires outbound HTTPS access from your Next.js server/serverless runtime to `assets.science.nasa.gov` and `clouds.matteason.co.uk` for the two image proxies. If the production runtime blocks these hosts, a clear fallback is shown; the static globe and other Orbital features continue working. The requested imagery is not bundled into the ZIP because it is obtained from the canonical providers at runtime.
+Monthly surfaces and observed clouds require outbound HTTPS access to `assets.science.nasa.gov` and `clouds.matteason.co.uk`, respectively. If the monthly surface cannot load, Orbital displays the bundled [December 2004 NASA composite](./public/earth-december.jpg) labeled **NASA DEC 2004 · BACKUP SURFACE**, regardless of simulation month. If that image also fails, the base globe remains available. Missing clouds are never replaced with simulated weather.
+
+The renderer brightens dark blue ocean pixels before applying sunlight and limits cloud opacity to 48%. These are display adjustments, not measurements of ocean color or cloud density.
 
 ## Data sources and licenses
 
